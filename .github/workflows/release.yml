@@ -22,7 +22,7 @@ jobs:
             echo "tag ${GITHUB_REF_NAME} != Cargo.toml ${VERSION}"
             exit 1
           fi
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
