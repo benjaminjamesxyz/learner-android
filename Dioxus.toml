@@ -1,0 +1,12 @@
+[application]
+# Multi-domain learning app (embedded systems, systems design) backed by SQLite and Antigravity/Z.AI AI tutors.
+name = "Learner"
+identifier = "com.benjaminjamesxyz.learner"
+version = "0.3.2"
+
+[web.watcher]
+watch = ["assets"]
+
+[bundle]
+identifier = "io.github.benjaminjamesxyz.learner"
+assets = ["assets/vendor/fonts/*", "assets/vendor/*.js", "assets/vendor/*.css", "assets/*.css", "assets/lessons.json"]
