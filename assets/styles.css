@@ -305,6 +305,7 @@ button.domain-select:hover { border-color: var(--accent); color: var(--fg); }
   display: flex;
   flex-direction: column;
   gap: 4px;
+  row-gap: 8px;
   flex: 1;
 }
 
@@ -418,8 +419,6 @@ button.related-item.suggest .r-hint { color: var(--accent); }
   padding: 8px 10px;
   font-weight: 400;
   font-size: 13px;
-  content-visibility: auto;
-  contain-intrinsic-size: 0 42px;
 }
 .lesson-item:hover { background: var(--surface-2); filter: none; }
 .lesson-item.active { background: var(--surface-2); border-color: var(--accent); }
@@ -1289,6 +1288,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
 
   /* Comfortable touch targets */
   button { min-height: 40px; }
+  /* Keep the last cards clear of the floating FABs (52px + margins). */
+  #empty-state { padding-bottom: 96px; }
   .lesson-item { padding: 12px 12px; }
   #topic-form { flex-direction: column; }
   #topic-form button { width: 100%; }

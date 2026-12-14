@@ -64,9 +64,9 @@ pub fn Sidebar(
                             id: "btn-chat-toggle",
                             class: "ghost",
                             style: if chat_open {
-                                "padding: 4px 6px; font-size: 12px; color: var(--accent); border-color: var(--accent); background: rgba(79,163,255,0.12);"
+                                "padding: 8px 10px; font-size: 15px; min-width: 40px; min-height: 40px; color: var(--accent); border-color: var(--accent); background: rgba(79,163,255,0.12);"
                             } else {
-                                "padding: 4px 6px; font-size: 12px;"
+                                "padding: 8px 10px; font-size: 15px; min-width: 40px; min-height: 40px;"
                             },
                             title: "AI Tutor (Ctrl+E)",
                             aria_label: "Toggle AI tutor panel",
@@ -77,28 +77,28 @@ pub fn Sidebar(
                     button {
                         id: "btn-home-icon",
                         class: "ghost",
-                        style: "padding: 4px 6px; font-size: 13px;",
+                        style: "padding: 8px 10px; font-size: 16px; min-width: 40px; min-height: 40px;",
                         title: "Home / Explore Topics",
                         onclick: move |_| on_home.call(()),
                         "⌂"
                     }
                     button {
                         class: "ghost",
-                        style: "padding: 4px 6px; font-size: 12px;",
+                        style: "padding: 8px 10px; font-size: 15px; min-width: 40px; min-height: 40px;",
                         title: "Topic Relationship Graph",
                         onclick: move |_| on_graph.call(()),
                         "⛶"
                     }
                     button {
                         class: "ghost",
-                        style: "padding: 4px 6px; font-size: 12px;",
+                        style: "padding: 8px 10px; font-size: 15px; min-width: 40px; min-height: 40px;",
                         title: "32-bit Register Simulator",
                         onclick: move |_| on_playground.call(()),
                         "01"
                     }
                     button {
                         class: "ghost",
-                        style: "padding: 4px 6px; font-size: 12px;",
+                        style: "padding: 8px 10px; font-size: 15px; min-width: 40px; min-height: 40px;",
                         title: "Settings",
                         onclick: move |_| on_settings.call(()),
                         "⚙"

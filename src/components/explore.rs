@@ -51,6 +51,7 @@ fn compute_dynamic_explore_cards_with(
 ) -> Vec<DynamicCard> {
     let mut cards = Vec::new();
     let mut seen = std::collections::HashSet::new();
+    let mut prev_source: Option<String> = None;
 
     // 1. Collect next lesson suggestions from the 3 most recently added lessons in library
     for meta in lessons.iter().rev().take(3) {
@@ -72,11 +73,16 @@ fn compute_dynamic_explore_cards_with(
                 seen.insert(norm);
                 cards.push(DynamicCard {
                     title: s.topic.clone(),
-                    desc: format!("Next suggested lesson based on \"{}\"", meta.title),
+                    desc: if prev_source.as_deref() == Some(meta.title.as_str()) {
+                        "Another option continuing from the same lesson".to_string()
+                    } else {
+                        format!("Next suggested lesson based on \"{}\"", meta.title)
+                    },
                     prompt: format!("Teach me this topic in depth: {}", s.topic),
                     badge: format!("{}% match", s.pct),
                     is_new_recommendation: true,
                 });
+                prev_source = Some(meta.title.clone());
 
                 if cards.len() >= 6 {
                     break;
