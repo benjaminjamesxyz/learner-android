@@ -1,0 +1,45 @@
+Categories:
+  - Education
+License: GPL-2.0
+AuthorName: Benjamin James
+AuthorEmail: github@benjaminjames.xyz
+SourceCode: https://github.com/benjaminjamesxyz/learner-android
+IssueTracker: https://github.com/benjaminjamesxyz/learner-android/issues
+Name: Learner
+Summary: Learn embedded systems and other systems topics with lessons, quizzes and flashcards
+Description: |-
+    Learner teaches systems topics — embedded systems, systems design, computer
+    architecture, networking, database internals, and more — through structured
+    lessons with diagrams, code walkthroughs, gotchas, quizzes, and spaced-repetition
+    flashcards. Progress, scheduling and lesson state are stored locally in SQLite.
+
+    Fourteen learning domains ship behind one UI, each with its own lesson library,
+    curriculum and AI-tutor persona. Lessons include SVG schematics and timing
+    diagrams, bitfield/register visualizations, syntax-highlighted code, and a
+    per-lesson quiz with explanations. Flashcards use SM-2 style spaced repetition.
+
+    An optional AI tutor and lesson generator can call AI providers configured in
+    the app (BYO credentials); everything else — seed curricula, quizzes,
+    flashcards, progress tracking — works fully offline.
+
+    This is the Android port of the GPL-2.0 desktop application. It contains no
+    trackers, no ads, and requests only the INTERNET permission.
+AntiFeatures:
+  - NonFreeNet
+Builds:
+  - versionName: 0.3.2
+    versionCode: 302
+    commit: v0.3.2
+    subdir: android
+    output: app/build/outputs/apk/release/app-release-unsigned.apk
+    ndk: r27
+    build:
+      - rustup target add aarch64-linux-android
+      - cd .. && RUSTFLAGS="-Clink-arg=-Wl,--export-dynamic-symbol,main" cargo build --release --lib --target aarch64-linux-android
+      - mkdir -p app/src/main/jniLibs/arm64-v8a
+      - cp ../target/aarch64-linux-android/release/libmain.so app/src/main/jniLibs/arm64-v8a/libmain.so
+      - ./gradlew :app:assembleRelease --console=plain -q
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 0.3.2
+CurrentVersionCode: 302

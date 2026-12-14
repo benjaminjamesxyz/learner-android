@@ -6,19 +6,26 @@ Everything machine-doable is done. Submission = one merge request you open.
 
 | Artifact | Path |
 |---|---|
-| fdroiddata build recipe | `fdroiddata/metadata/io.github.benjaminjamesxyz.learner.yml` |
-| Committed android wrapper (no dx needed) | `learner/android/` (README documents provenance + patches) |
-| Proven build script (identical to recipe) | `learner/scripts/build-fdroid.sh` |
-| Store listing (read by F-Droid from repo) | `learner/metadata/en-US/` (title, descriptions, changelog 302, icon, 5 screenshots) |
+| fdroiddata build recipe | `fdroiddata/metadata/io.github.benjaminjamesxyz.learner.yml` (copy of `fdroiddata-metadata.yml` in this repo) |
+| Committed android wrapper (no dx needed) | `android/` (README documents provenance + patches) |
+| Proven build script (identical to recipe) | `scripts/build-fdroid.sh` |
+| Store listing (read by F-Droid from repo) | `metadata/en-US/` (title, descriptions, changelog 302, icon, 5 screenshots) |
 
-- Recipe builds commit **v0.3.2** (tag pushed) → versionCode 302, arm64-v8a
+- Recipe builds commit **v0.3.2** of THIS repository (tag pushed) → versionCode 302, arm64-v8a
 - Verified end-to-end locally: cargo build → libmain.so → gradle assembleRelease → signed APK launches and works on the emulator
 - FOSS audit: GPL-2.0 app; vendored JS all MIT (KaTeX, Mermaid, WaveDrom, Prism), fonts OFL, documented in `THIRD_PARTY_LICENSES.md`; only INTERNET permission; no trackers/ads; `AntiFeatures: NonFreeNet` declared for the optional AI tutor
+
+## Syncing upstream (learner desktop repo)
+
+```sh
+git remote add upstream https://github.com/benjaminjamesxyz/learner.git
+git fetch upstream ## Submission steps (you)## Submission steps (you) git merge upstream/master   # keep this repo's android/, metadata/, scripts/, README
+```
 
 ## Submission steps (you)
 
 1. Create a GitLab account on gitlab.com and fork **https://gitlab.com/fdroid/fdroiddata**.
-2. Copy `fdroiddata/metadata/io.github.benjaminjamesxyz.learner.yml` into your fork under `metadata/` (same path).
+2. Copy `fdroiddata/metadata/io.github.benjaminjamesxyz.learner.yml` (also kept at the repo root after submission) into your fork under `metadata/` (same path).
 3. Open a merge request to fdroiddata titled "Add io.github.benjaminjamesxyz.learner". A reviewer will:
    - run `fdroid lint` / `fdroid checkupdate` — fix any nits they report in the YAML
    - run the build on the buildserver (NDK r27, rustup target aarch64-linux-android)
@@ -34,7 +41,7 @@ Everything machine-doable is done. Submission = one merge request you open.
 
 ## Releasing updates to F-Droid
 
-1. Bump version in `Cargo.toml` + `Dioxus.toml` + `android/app/build.gradle.kts` (versionCode = major*1000+minor*100+patch).
+1. Pull upstream first: `git remote add upstream https://github.com/benjaminjamesxyz/learner.git Bump version in `Cargo.toml` + `Dioxus.toml` + `android/app/build.gradle.kts`Bump version in `Cargo.toml` + `Dioxus.toml` + `android/app/build.gradle.kts` git fetch upstream Bump version in `Cargo.toml` + `Dioxus.toml` + `android/app/build.gradle.kts`Bump version in `Cargo.toml` + `Dioxus.toml` + `android/app/build.gradle.kts` git merge upstream/master` (resolve, keep this repo's android/ and metadata/). Then bump version in `Cargo.toml` + `Dioxus.toml` + `android/app/build.gradle.kts` (versionCode = major*1000+minor*100+patch).
 2. Add `metadata/en-US/changelogs/<versionCode>.txt`.
 3. Commit, tag `vX.Y.Z`, push.
 4. Update the fdroiddata YAML (new Build block + CurrentVersion) and open an MR.
