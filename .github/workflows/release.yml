@@ -3,14 +3,16 @@ on:
   push:
     tags: ["v*"]
 
+permissions:
+  contents: write
+
 env:
   CARGO_TERM_COLOR: always
+  ANDROID_HOME: /usr/local/lib/android/sdk
 
 jobs:
-  release:
+  apk:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Verify tag matches Cargo.toml version
@@ -20,114 +22,60 @@ jobs:
             echo "tag ${GITHUB_REF_NAME} != Cargo.toml ${VERSION}"
             exit 1
           fi
-      - name: Install system dependencies
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android NDK, platform and build-tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
-      - name: Build release
+      - name: Build Rust library (F-Droid recipe)
         env:
-          LEARNER_OAUTH_CLIENT_ID: ${{ secrets.LEARNER_OAUTH_CLIENT_ID }}
-          LEARNER_OAUTH_CLIENT_SECRET: ${{ secrets.LEARNER_OAUTH_CLIENT_SECRET }}
-          LEARNER_ANTIGRAVITY_OAUTH_CLIENT_ID: ${{ secrets.LEARNER_ANTIGRAVITY_OAUTH_CLIENT_ID }}
-          LEARNER_ANTIGRAVITY_OAUTH_CLIENT_SECRET: ${{ secrets.LEARNER_ANTIGRAVITY_OAUTH_CLIENT_SECRET }}
-        run: cargo build --release
-      - name: Package
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.ANDROID_NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
+          CC_aarch64_linux_android: ${{ env.ANDROID_NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
+          AR_aarch64_linux_android: ${{ env.ANDROID_NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
+          RUSTFLAGS: -Clink-arg=-Wl,--export-dynamic-symbol,main
+        run: cargo build --release --lib --target aarch64-linux-android
+      - name: Copy library into gradle project
         run: |
-          mkdir -p dist/learner-${GITHUB_REF_NAME}/target/release
-          install -m755 target/release/learner \
-                dist/learner-${GITHUB_REF_NAME}/target/release/learner
-          cp -r assets dist/learner-${GITHUB_REF_NAME}/assets
-          cp install-linux.sh README.md LICENSE THIRD_PARTY_LICENSES.md \
-                dist/learner-${GITHUB_REF_NAME}/
-          tar -czf learner-${{ github.ref_name }}-x86_64-linux.tar.gz -C dist .
-          sha256sum learner-${{ github.ref_name }}-x86_64-linux.tar.gz \
-                > learner-${{ github.ref_name }}-x86_64-linux.tar.gz.sha256
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp target/aarch64-linux-android/release/libmain.so \
+             android/app/src/main/jniLibs/arm64-v8a/libmain.so
+      - name: Gradle assembleRelease
+        run: |
+          cd android
+          ./gradlew --no-daemon ":app:assembleRelease" --console=plain -q
+      - name: Sign APK with a CI debug key (sideload build)
+        run: |
+          KEYTOOL="${JAVA_HOME}/bin/keytool"
+          "$KEYTOOL" -genkeypair -v -keystore debug.keystore \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" >/dev/null
+          APK=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks debug.keystore --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out "learner-${GITHUB_REF_NAME}-arm64.apk" "$APK"
+          sha256sum "learner-${GITHUB_REF_NAME}-arm64.apk" \
+            > "learner-${GITHUB_REF_NAME}-arm64.apk.sha256"
       - name: Create release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@v2
         with:
-          name: Learner ${{ github.ref_name }}
+          name: Learner for Android ${{ github.ref_name }}
           body: |
-            Desktop build ${{ github.ref_name }} (Linux x86_64).
+            Android build ${{ github.ref_name }} (arm64-v8a, debug-signed for sideloading).
 
-            **AppImage** (any distro, no install):
-            ```
-            chmod +x learner-${{ github.ref_name }}-x86_64.AppImage
-            ./learner-${{ github.ref_name }}-x86_64.AppImage
-            ```
-
-            **Tarball** (install to `~/.local`):
-            ```
-            tar xzf learner-${{ github.ref_name }}-x86_64-linux.tar.gz
-            cd learner-${{ github.ref_name }}
-            ./install-linux.sh
-            ```
+            F-Droid builds this tag from source; this APK is provided for direct
+            sideloading and testing.
           files: |
-            learner-${{ github.ref_name }}-x86_64-linux.tar.gz
-            learner-${{ github.ref_name }}-x86_64-linux.tar.gz.sha256
-            LICENSE
+            learner-${{ github.ref_name }}-arm64.apk
+            learner-${{ github.ref_name }}-arm64.apk.sha256
             THIRD_PARTY_LICENSES.md
-
-  appimage:
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev python3-pip
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Build release
-        env:
-          LEARNER_OAUTH_CLIENT_ID: ${{ secrets.LEARNER_OAUTH_CLIENT_ID }}
-          LEARNER_OAUTH_CLIENT_SECRET: ${{ secrets.LEARNER_OAUTH_CLIENT_SECRET }}
-          LEARNER_ANTIGRAVITY_OAUTH_CLIENT_ID: ${{ secrets.LEARNER_ANTIGRAVITY_OAUTH_CLIENT_ID }}
-          LEARNER_ANTIGRAVITY_OAUTH_CLIENT_SECRET: ${{ secrets.LEARNER_ANTIGRAVITY_OAUTH_CLIENT_SECRET }}
-        run: cargo build --release
-      - name: Assemble AppDir
-        run: |
-          mkdir -p AppDir/usr/bin AppDir/usr/share/applications
-          for s in 16 32 48 64 128 256; do
-            install -Dm644 assets/icon_${s}.png \
-              AppDir/usr/share/icons/hicolor/${s}x${s}/apps/learner.png
-          done
-          install -Dm644 assets/icon.png \
-            AppDir/usr/share/icons/hicolor/512x512/apps/learner.png
-          cat > AppDir/usr/share/applications/learner.desktop <<EOF
-          [Desktop Entry]
-          Type=Application
-          Version=1.0
-          Name=Learner
-          GenericName=Multi-domain learning app
-          Comment=Learn embedded systems, systems design and more: lessons, quizzes, flashcards, AI tutor
-          Exec=learner
-          Icon=learner
-          Terminal=false
-          Categories=Education;
-          Keywords=embedded;electronics;microcontroller;rust;learning;
-          StartupWMClass=Learner
-          EOF
-          install -m755 target/release/learner AppDir/usr/bin/learner
-          # heredoc above is indented to sit inside the YAML block; strip it
-          sed -i 's/^[[:space:]]*//' AppDir/usr/share/applications/learner.desktop
-          mkdir -p AppDir/usr/share/doc/learner \
-          && install -m644 LICENSE THIRD_PARTY_LICENSES.md \
-                AppDir/usr/share/doc/learner/
-      - name: Build AppImage
-        env:
-          VERSION: ${{ github.ref_name }}
-        run: |
-          pip3 install --user appimage-builder 'packaging<22'  # >=22 drops LegacyVersion: breaks on '1.21.1ubuntu2'
-          ~/.local/bin/appimage-builder --recipe AppImageBuilder.yml --skip-test
-          sha256sum learner-${{ github.ref_name }}-x86_64.AppImage \
-                > learner-${{ github.ref_name }}-x86_64.AppImage.sha256
-      - name: Attach AppImage to release
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            learner-${{ github.ref_name }}-x86_64.AppImage
-            learner-${{ github.ref_name }}-x86_64.AppImage.sha256
